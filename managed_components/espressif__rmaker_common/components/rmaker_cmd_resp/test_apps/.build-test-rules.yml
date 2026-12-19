@@ -1,3 +1,0 @@
-components/rmaker_cmd_resp/test_apps:
-  depends_filepatterns:
-    - components/rmaker_cmd_resp/**/*

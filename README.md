@@ -156,7 +156,7 @@ do `build_flags` w `platformio.ini`:
 | [tools/make_wiring.py](tools/make_wiring.py) | rysowanie schematu `docs/schemat.svg` |
 | `assets/*.vlw` | czcionki z polskimi znakami |
 
-Pliki `sdkconfig.*`, `managed_components/` i `default_16MB.csv` tworzy i wykorzystuje przebudowa frameworka.
+Pliki `sdkconfig.*` i `managed_components/` powstają automatycznie przy przebudowie frameworka i nie są przechowywane w repozytorium.
 Nie trzeba ich edytować ani usuwać.
 
 Biblioteki: [LovyanGFX](https://github.com/lovyan03/LovyanGFX),

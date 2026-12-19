@@ -2,3 +2,6 @@
 .vscode/
 .dummy/
 .logo_cache/
+managed_components/
+sdkconfig.*
+dependencies.lock
