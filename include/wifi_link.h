@@ -11,3 +11,4 @@ bool wifiPoll();    // w pętli; true raz po każdym odzyskaniu połączenia
 void wifiCheck();   // brak danych mimo połączenia: pinguje router, a gdy ten milczy, łączy Wi-Fi od nowa
 bool wifiOnline();
 int wifiBars();     // 0..4
+int wifiRssi();     // dBm, 0 = brak połączenia

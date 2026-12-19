@@ -43,8 +43,9 @@ static constexpr uint32_t MENU_TIMEOUT_MS = 10000, SEARCH_TIMEOUT_MS = 60000, VO
 
 // Ekran odtwarzania: nagłówek, dane o stacji, wskaźniki poziomu
 static constexpr int INFO_Y = 34, INFO_H = 180, METER_Y = INFO_Y + INFO_H, METER_H = NAV_Y - METER_Y;
-static constexpr int SEGMENTS = 48, SEG_W = 9, BAR_X = 36, BAR_H = 18;  // 1 segment = 1 dB
-static constexpr int BAR_Y[2] = {METER_Y + 4, METER_Y + 26};
+static constexpr int WAVE_X = 34, WAVE_W = 350, WAVE_AMP = METER_H / 2 - 4;  // sinusoidy L/P, na prawo od nich siła Wi-Fi
+static constexpr float WAVE_RANGE_DB = 40;  // od ciszy (linia prosta) do pełnej amplitudy
+static constexpr uint32_t WAVE_FRAME_MS = 40, RSSI_MS = 2000;
 
 // Korektor: nagłówek z przyciskiem "Płasko", pod nim kolumna na każde pasmo
 static constexpr int LEVEL_X = 105, LEVEL_W = 150, SUN_X = 314;  // pasek głośności/jasności i ikona jasności w nagłówku
@@ -56,7 +57,8 @@ static constexpr int EQ_HEAD_H = 40, EQ_COL_W = W / EQ_BANDS, EQ_RESET_X = W - 1
 static constexpr int EQ_TRACK_Y = 82, EQ_TRACK_H = 156;  // od +EQ_MAX_DB do -EQ_MAX_DB
 
 static constexpr uint32_t C_BG = 0x10141AU, C_TABS = 0x1C232DU, C_PANEL = 0x18202AU, C_SEL = 0x2A5A8CU;
-static constexpr uint32_t C_TEXT = 0xE8ECF0U, C_DIM = 0x8A96A3U, C_ACCENT = 0xFFB547U, C_ERROR = 0xFF6B5EU, C_OK = 0x4CC38AU, C_OFF = 0x1E2630U;
+static constexpr uint32_t C_TEXT = 0xE8ECF0U, C_DIM = 0x8A96A3U, C_ACCENT = 0xFFB547U, C_ERROR = 0xFF6B5EU, C_OFF = 0x1E2630U;
+static constexpr uint32_t C_WAVE[2] = {0x6EC1FFU, 0x1F6FE5U};  // lewy jasnoniebieski, prawy ciemnoniebieski
 
 extern const uint8_t SANS_VLW[] asm("_binary_assets_sans19_vlw_start");
 extern const uint8_t SANS_VLW_END[] asm("_binary_assets_sans19_vlw_end");
@@ -400,53 +402,67 @@ static void drawInfo() {
   pushPart(INFO_Y, INFO_H);
 }
 
-static uint32_t segmentColor(int seg) {
-  const int db = seg + 1 - SEGMENTS;
-  return db > -3 ? C_ERROR : db > -12 ? C_ACCENT : C_OK;
+// Sinusoida przesuwająca się w prawo, przy końcach wygaszona do linii
+static void drawWave(int ch, float amp, float phase) {
+  const auto yAt = [&](int x) {
+    const float t = (float)x / WAVE_W;
+    return METER_H / 2 + (int)lroundf(amp * WAVE_AMP * sinf(PI * t) * sinf(2 * PI * 3 * t - phase));
+  };
+  for (int x = 0, y = yAt(0); x < WAVE_W; ++x) {
+    const int next = yAt(x + 1);
+    canvas.drawFastVLine(WAVE_X + x, min(y, next) - 1, abs(next - y) + 3, C_WAVE[ch]);
+    y = next;
+  }
 }
 
-static void drawSegment(int ch, int seg, bool on) {
-  tft.fillRect(BAR_X + seg * SEG_W, BAR_Y[ch], SEG_W - 2, BAR_H, on ? segmentColor(seg) : C_OFF);
+static void drawRssi(bool full) {
+  static int shown = 0;
+  static uint32_t readAt = 0;
+  if (!full && millis() - readAt < RSSI_MS) return;
+  readAt = millis();
+  const int rssi = wifiRssi();  // 0 = brak połączenia
+  if (!full && rssi == shown) return;
+  shown = rssi;
+  const int x = WAVE_X + WAVE_W, cx = (x + W) / 2;
+  tft.fillRect(x, METER_Y, W - x, METER_H, C_BG);
+  tft.setFont(&sans);
+  tft.setTextDatum(textdatum_t::middle_center);
+  tft.setTextColor(C_DIM);
+  tft.drawString("Wi-Fi", cx, METER_Y + 20);
+  tft.setTextColor(!rssi ? C_ERROR : wifiBars() < 2 ? C_ACCENT : C_TEXT);
+  tft.drawString(rssi ? String(rssi) + " dBm" : String("brak"), cx, METER_Y + 44);
 }
 
-static int segmentsFor(float level) {
-  return level < 1e-5f ? 0 : constrain((int)lroundf(20 * log10f(level)) + SEGMENTS, 0, SEGMENTS);
-}
-
-// Słupek: wartość skuteczna, pojedynczy segment nad nim: szczyt. Rysowane są tylko zmienione segmenty.
+// Dwie nałożone sinusoidy: amplituda każdej to wartość skuteczna kanału w skali decybelowej
 static void drawMeters(bool full) {
-  static int bar[2] = {}, peak[2] = {}, shownBar[2] = {}, shownPeak[2] = {};
-  static uint32_t peakAt[2] = {};
+  static float amp[2] = {};
   const Levels l = playerLevels();
-  tft.startWrite();
   if (full) {
     tft.fillRect(0, METER_Y, W, METER_H, C_BG);
     tft.setFont(&sans);
     tft.setTextDatum(textdatum_t::middle_center);
-    tft.setTextColor(C_TEXT);
-    tft.drawString("L", 18, BAR_Y[0] + BAR_H / 2);
-    tft.drawString("P", 18, BAR_Y[1] + BAR_H / 2);
-    tft.setTextColor(C_DIM);
-    for (int db : {-40, -30, -20, -10, 0})
-      tft.drawString(String(db), BAR_X + (db + SEGMENTS) * SEG_W - SEG_W / 2 - 1, BAR_Y[1] + BAR_H + 11);
+    tft.setTextColor(C_WAVE[0]);
+    tft.drawString("L", 18, METER_Y + 20);
+    tft.setTextColor(C_WAVE[1]);
+    tft.drawString("P", 18, METER_Y + 44);
   }
+  drawRssi(full);
+
+  const bool wasFlat = amp[0] == 0 && amp[1] == 0;
   for (int c = 0; c < 2; ++c) {
-    bar[c] = max(segmentsFor(l.rms[c]), bar[c] - 1);
-    const int p = segmentsFor(l.peak[c]);
-    if (p >= peak[c]) {
-      peak[c] = p;
-      peakAt[c] = millis();
-    } else if (millis() - peakAt[c] > 700) {
-      peak[c] = max(peak[c] - 1, bar[c]);
-    }
-    for (int i = 0; i < SEGMENTS; ++i) {
-      const bool on = i < bar[c] || i == peak[c] - 1, was = i < shownBar[c] || i == shownPeak[c] - 1;
-      if (full || on != was) drawSegment(c, i, on);
-    }
-    shownBar[c] = bar[c];
-    shownPeak[c] = peak[c];
+    const float target = l.rms[c] < 1e-5f ? 0 : constrain(1 + 20 * log10f(l.rms[c]) / WAVE_RANGE_DB, 0.0f, 1.0f);
+    amp[c] += (target - amp[c]) * (target > amp[c] ? 0.6f : 0.2f);  // rośnie szybko, opada łagodnie
+    if (amp[c] < 0.01f) amp[c] = 0;
   }
-  tft.endWrite();
+  if (!full && wasFlat && amp[0] == 0 && amp[1] == 0) return;  // cisza: linia już narysowana
+
+  const float phase = millis() % 1200 * (2 * PI / 1200);
+  canvas.fillRect(WAVE_X, 0, WAVE_W, METER_H, C_BG);
+  drawWave(1, amp[1], phase + PI / 3);  // przesunięcie, żeby przy równych poziomach było widać obie
+  drawWave(0, amp[0], phase);
+  tft.setClipRect(WAVE_X, METER_Y, WAVE_W, METER_H);
+  canvas.pushSprite(0, METER_Y);
+  tft.clearClipRect();
 }
 
 static void drawSearchField() {
@@ -1232,7 +1248,7 @@ void loop() {
     static uint32_t metersAt = 0;
     if (dirtyInfo) drawInfo();
     if (dirtyHeader) drawHeader();
-    if (dirtyMeters || millis() - metersAt >= 33) {
+    if (dirtyMeters || millis() - metersAt >= WAVE_FRAME_MS) {
       metersAt = millis();
       drawMeters(dirtyMeters);
     }

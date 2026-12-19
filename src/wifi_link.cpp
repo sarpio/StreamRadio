@@ -10,12 +10,18 @@ static const char* const AP_PASS = "radio1234";  // hasło sieci do konfiguracji
 
 static constexpr uint32_t RETRY_MS = 15000;      // co tyle ponawiamy od zera, gdy samo nie wróci
 static constexpr uint32_t FIRST_RETRY_MS = 10000; // tyle czasu ma wbudowane ponawianie; wcześniejsze disconnect() je przerywa
+static constexpr uint32_t KICKED_RETRY_MS = 300;  // po rozłączeniu przez router
 static constexpr uint8_t PING_FAILS = 2;          // tyle kolejnych serii pingów bez odpowiedzi = połączenie martwe
 
-static std::atomic<bool> hasIp{false}, regained{false};
+static std::atomic<bool> hasIp{false}, regained{false}, kicked{false};
 static bool started = false;
 static uint32_t retryAt = 0;  // 0 = połączone
 static std::atomic<bool> pinging{false}, routerDead{false};
+
+// Rozłączenia z woli routera (np. przy próbie przeniesienia na 5 GHz), których wbudowane ponawianie nie obsługuje
+static bool kickedByRouter(uint8_t reason) {
+  return reason == WIFI_REASON_AP_INITIATED || reason == WIFI_REASON_BSS_TRANSITION_DISASSOC;
+}
 
 static void onEvent(arduino_event_id_t e, arduino_event_info_t i) {
   if (e == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
@@ -26,8 +32,9 @@ static void onEvent(arduino_event_id_t e, arduino_event_info_t i) {
     esp_wifi_set_inactive_time(WIFI_IF_STA, 30);     // chwilowy zanik sygnału to jeszcze nie rozłączenie (domyślnie 6 s)
     if (!hasIp.exchange(true)) regained = true;
   } else if (e == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
-    hasIp = false;
     const auto& d = i.wifi_sta_disconnected;
+    // Szybko tylko raz po działającym połączeniu; gdy router dalej odmawia, obowiązuje zwykły odstęp
+    if (hasIp.exchange(false) && kickedByRouter(d.reason)) kicked = true;
     Serial.printf("[%lu] Wi-Fi: rozlaczono od %02X:%02X:%02X:%02X:%02X:%02X, powod %d %s, RSSI %d dBm\n", millis(),
                   d.bssid[0], d.bssid[1], d.bssid[2], d.bssid[3], d.bssid[4], d.bssid[5], d.reason,
                   WiFi.disconnectReasonName((wifi_err_reason_t)d.reason), d.rssi);
@@ -113,8 +120,10 @@ bool wifiPoll() {
   }
   if (hasIp) {
     retryAt = 0;
+    kicked = false;
     return regained.exchange(false);
   }
+  if (kicked.exchange(false)) retryAt = (millis() + KICKED_RETRY_MS) | 1;
   if (!retryAt) retryAt = millis() + FIRST_RETRY_MS;  // najpierw szansa dla wbudowanego ponawiania
   if ((int32_t)(millis() - retryAt) >= 0) {
     Serial.printf("[%lu] Wi-Fi: lacze od nowa\n", millis());
@@ -126,6 +135,8 @@ bool wifiPoll() {
 }
 
 bool wifiOnline() { return hasIp; }
+
+int wifiRssi() { return hasIp ? WiFi.RSSI() : 0; }
 
 int wifiBars() {
   if (!hasIp) return 0;

@@ -1,5 +1,5 @@
 #pragma once
-// Wszystkie urządzenia podłączone do ESP32-S3 (Freenove N16R8). Jedyne miejsce z numerami GPIO.
+// Wszystkie urządzenia podłączone do ESP32S3 DEV KIT (N16R8). Jedyne miejsce z numerami GPIO.
 // W komentarzu: nazwa pinu na module. Opisany jest stan faktyczny, który miejscami różni się od schematu.
 
 // ---------------------------------------------------------------- GPIO | pin modułu

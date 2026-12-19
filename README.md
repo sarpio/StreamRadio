@@ -8,8 +8,8 @@ Pokazuje logo stacji, odtwarzany utwór, wskaźniki poziomu L/P, zegar i pogodę
 
 - **Stream**: lista stacji w zakładkach, alfabetycznie, z kanałami jednej stacji obok siebie (RMF FM, RMF Classic…).
   Wyszukiwarka po nazwie (lupa albo przytrzymanie ENC2) i własna lista ulubionych.
-- **Ekran główny**: logo i nazwa stacji, wykonawca i tytuł, parametry strumienia, zegar, poziom sygnału Wi-Fi,
-  wskaźniki wysterowania L/P. Przyciski ◀ ▶ przełączają na poprzednią i następną stację z tej samej listy.
+- **Ekran główny**: logo i nazwa stacji, wykonawca i tytuł, parametry strumienia, zegar, poziom sygnału Wi-Fi
+  (kreski i dBm), poziom kanałów L/P jako dwie nałożone niebieskie sinusoidy. Przyciski ◀ ▶ przełączają na poprzednią i następną stację z tej samej listy.
 - **Jasność ekranu**: 10 poziomów, ustawiana ikoną słońca w nagłówku, zapamiętywana w płytce.
 - **Equalizer**: korektor 5-pasmowy (60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz, ±12 dB), zapamiętywany w płytce.
 - **Pogoda**: warunki teraz i prognoza na 5 dni z Open-Meteo, odświeżana co 15 minut.
@@ -23,7 +23,7 @@ Pokazuje logo stacji, odtwarzany utwór, wskaźniki poziomu L/P, zegar i pogodę
 
 | Element | Model |
 |---|---|
-| Płytka | Freenove ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM) |
+| Płytka | ESP32S3 DEV KIT N16R8 (16 MB flash, 8 MB PSRAM) |
 | Ekran | TFT 3,5" 480×320, sterownik ST7796, dotyk XPT2046, SPI |
 | Dźwięk | moduł DAC PCM5102 (I2S) |
 | Sterowanie | 2 enkodery z przyciskiem, przycisk MODE |

@@ -160,7 +160,7 @@
 <text x="913.0" y="730.5" font-size="11" text-anchor="middle" font-weight="bold" fill="#fff">GND</text>
 <rect x="520" y="80" width="200" height="696" rx="10" fill="#ecfdf5" stroke="#065f46" stroke-width="2"/>
 <text x="620.0" y="104" font-size="18" text-anchor="middle" font-weight="bold" fill="#065f46">ESP32-S3</text>
-<text x="620.0" y="122" font-size="12" text-anchor="middle" font-weight="normal" fill="#065f46">Freenove N16R8</text>
+<text x="620.0" y="122" font-size="12" text-anchor="middle" font-weight="normal" fill="#065f46">DEV KIT N16R8</text>
 <rect x="516" y="174" width="8" height="8" fill="#2563eb"/>
 <text x="530" y="182.5" font-size="12" text-anchor="start" font-weight="bold" fill="#2563eb">GPIO10</text>
 <rect x="516" y="198" width="8" height="8" fill="#2563eb"/>

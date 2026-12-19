@@ -152,7 +152,7 @@ def main():
     add(f'<rect x="{bx0}" y="{btop}" width="{bx1 - bx0}" height="{bottom - btop}" rx="10" '
         f'fill="#ecfdf5" stroke="#065f46" stroke-width="2"/>')
     text((bx0 + bx1) / 2, btop + 24, "ESP32-S3", 18, "middle", "bold", "#065f46")
-    text((bx0 + bx1) / 2, btop + 42, "Freenove N16R8", 12, "middle", fill="#065f46")
+    text((bx0 + bx1) / 2, btop + 42, "DEV KIT N16R8", 12, "middle", fill="#065f46")
     for side, py, gpio, c in board_pins:
         x = bx0 if side == "left" else bx1
         add(f'<rect x="{x - 4}" y="{py - 4}" width="8" height="8" fill="{c}"/>')
